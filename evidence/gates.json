@@ -288,6 +288,26 @@
       "source": "scripts/android_export_minified.sh",
       "acceptedStaleUntil": "2026-12-31",
       "acceptedStaleReason": "pin moved to a beta; re-run at the 4.8 cut"
+    },
+    {
+      "gate": "macos-local-ci-desktop-smoke",
+      "claim": "Godot 4.8 stable, macOS arm64 Supported",
+      "godotPin": "4.8.stable",
+      "kanamaSha": "a2dce3b2482564377208f7d5cbbefce95fc6bb4a",
+      "date": "2026-12-11",
+      "where": "macOS 26.6.2 arm64, Godot 4.8.stable.official.6b1d9928d, Temurin 25.0.5.1+2: scripts/local_ci.sh end to end (runtime, @Tool, editor-probe, hot-reload and in-process hot-reload smokes; 678 s) + kanama-demos 9fa3dd2e buildAllScripts, importAllGodot and desktop_smoke_all.sh nine-demo matrix",
+      "result": "PASS",
+      "source": "docs/reference/version-support.md"
+    },
+    {
+      "gate": "macos-exported-game",
+      "claim": "macOS exported games boot from the bundled jlink runtime",
+      "godotPin": "4.8.stable",
+      "kanamaSha": "a2dce3b2482564377208f7d5cbbefce95fc6bb4a",
+      "date": "2026-12-11",
+      "where": "macOS 26.6.2 arm64, Godot 4.8.stable.official.6b1d9928d, Temurin 25.0.5.1+2: scripts/export_game_smoke.sh twice (host-jlinked image, then the jlinkGameRuntimeCross macos-arm64 image, 32 MB); the exported .app booted headless with JAVA_HOME unset and PATH stripped, from Contents/Resources/runtime/lib/server/libjvm.dylib",
+      "result": "PASS",
+      "source": "docs/reference/version-support.md; docs/exporting/desktop.md"
     }
   ]
 }
