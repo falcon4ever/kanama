@@ -55,7 +55,8 @@ env:
   # Web ray queries: tps-demo's RedRobot, PlayerInputSynchronizer and TpsScenes run from the shared
   # kotlin-src (their Web overrides, which called RayHit, are deleted) and third-person excludes its
   # camera anchor by RID. Both sides pin together or neither is green.
-  DEMOS_REF: bd72f9c8e4fbd31e846160cda5d0c94544811097
+  # Godot 4.8 stable: the demos' baseline moves with Kanama's pin (kanama-demos#101 merge).
+  DEMOS_REF: 9fa3dd2eab2764539bd53cb88d9b03e0a9431458
 
 jobs:
   # Skip the whole matrix for PRs that cannot affect a Web build. A skipped job
