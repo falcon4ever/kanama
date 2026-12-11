@@ -12,8 +12,7 @@ import net.multigesture.kanama.types.Rect2
 import net.multigesture.kanama.types.Vector2i
 
 /**
- * Application status indicator (aka notification area icon). Note: Status indicator is implemented
- * on macOS and Windows.
+ * Application status indicator (also known as notification area icon, or tray icon).
  *
  * Generated from Godot docs: StatusIndicator
  */

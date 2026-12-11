@@ -63,9 +63,14 @@ scripts rewrite your old annotations, export hints and enum constants.
   See [Edit, Build, Run](docs/getting-started/editor-workflow.md).
 - **Exports are safe to ship.** The editor stops an export whose Kotlin scripts do not bind, and a desktop game carries
   its own trimmed Java runtime, which you can build for another desktop platform.
-- **Toolchain:** Kotlin 2.4.21, KSP 2.3.12 and Godot 4.8 (`main` builds on 4.8 beta 4 until 4.8 stable ships). <!-- the Godot upgrade updates this line -->
+- **Toolchain:** Kotlin 2.4.21, KSP 2.3.12 and Godot 4.8 stable. <!-- the Godot upgrade updates this line -->
 
 ### Details
+
+#### Changed — Godot 4.8 stable
+
+`main` now builds against Godot 4.8 stable, the Godot 0.5.0 ships on. The engine API and the GDExtension header
+are those of beta 4, so scripts that build on beta 4 need no change.
 
 #### Changed — Godot 4.8 beta 4
 

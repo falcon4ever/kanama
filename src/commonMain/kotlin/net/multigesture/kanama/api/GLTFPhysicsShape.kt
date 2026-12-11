@@ -96,7 +96,7 @@ class GLTFPhysicsShape(handle: GodotHandle) : Resource(handle) {
 
     /**
      * The type of shape this shape represents. Valid values are `"box"`, `"capsule"`, `"cylinder"`,
-     * `"sphere"`, `"hull"`, and `"trimesh"`.
+     * `"sphere"`, `"convex"`, and `"trimesh"`.
      *
      * Generated from Godot docs: GLTFPhysicsShape.get_shape_type
      */
@@ -109,7 +109,7 @@ class GLTFPhysicsShape(handle: GodotHandle) : Resource(handle) {
 
     /**
      * The type of shape this shape represents. Valid values are `"box"`, `"capsule"`, `"cylinder"`,
-     * `"sphere"`, `"hull"`, and `"trimesh"`.
+     * `"sphere"`, `"convex"`, and `"trimesh"`.
      *
      * Generated from Godot docs: GLTFPhysicsShape.set_shape_type
      */
@@ -225,7 +225,7 @@ class GLTFPhysicsShape(handle: GodotHandle) : Resource(handle) {
 
     /**
      * The index of the shape's mesh in the glTF file. This is only used when the shape type is
-     * `"hull"` (convex hull) or `"trimesh"` (concave trimesh).
+     * `"convex"` (convex hull) or `"trimesh"` (concave trimesh).
      *
      * Generated from Godot docs: GLTFPhysicsShape.get_mesh_index
      */
@@ -238,7 +238,7 @@ class GLTFPhysicsShape(handle: GodotHandle) : Resource(handle) {
 
     /**
      * The index of the shape's mesh in the glTF file. This is only used when the shape type is
-     * `"hull"` (convex hull) or `"trimesh"` (concave trimesh).
+     * `"convex"` (convex hull) or `"trimesh"` (concave trimesh).
      *
      * Generated from Godot docs: GLTFPhysicsShape.set_mesh_index
      */
@@ -249,7 +249,7 @@ class GLTFPhysicsShape(handle: GodotHandle) : Resource(handle) {
     }
 
     /**
-     * The `ImporterMesh` resource of the shape. This is only used when the shape type is `"hull"`
+     * The `ImporterMesh` resource of the shape. This is only used when the shape type is `"convex"`
      * (convex hull) or `"trimesh"` (concave trimesh).
      *
      * Generated from Godot docs: GLTFPhysicsShape.get_importer_mesh
@@ -262,7 +262,7 @@ class GLTFPhysicsShape(handle: GodotHandle) : Resource(handle) {
     }
 
     /**
-     * The `ImporterMesh` resource of the shape. This is only used when the shape type is `"hull"`
+     * The `ImporterMesh` resource of the shape. This is only used when the shape type is `"convex"`
      * (convex hull) or `"trimesh"` (concave trimesh).
      *
      * Generated from Godot docs: GLTFPhysicsShape.set_importer_mesh

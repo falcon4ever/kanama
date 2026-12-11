@@ -280,7 +280,8 @@ class Skeleton3D(handle: GodotHandle) : Node3D(handle) {
 
     /**
      * Sets the pose position of the bone at `bone_idx` to `position`. `position` is a `Vector3`
-     * describing a position local to the `Skeleton3D` node.
+     * describing a position in the local coordinate space of the bone's parent, or of the `Skeleton3D`
+     * node if the bone has no parent.
      *
      * Generated from Godot docs: Skeleton3D.set_bone_pose_position
      */
@@ -310,7 +311,7 @@ class Skeleton3D(handle: GodotHandle) : Node3D(handle) {
 
     /**
      * Returns the pose position of the bone at `bone_idx`. The returned `Vector3` is in the local
-     * coordinate space of the `Skeleton3D` node.
+     * coordinate space of the bone's parent, or of the `Skeleton3D` node if the bone has no parent.
      *
      * Generated from Godot docs: Skeleton3D.get_bone_pose_position
      */
