@@ -214,7 +214,7 @@ after_reload="$(sed -n '/surviving-target probe after reload/,$p' "$LOG_FILE")"
 if [[ -z "$after_reload" ]]; then
   smoke_fail "the post-reload probe never ran" "surviving-target probe after reload"
 fi
-if printf '%s\n' "$after_reload" | grep -q "surviving-target lambda build=A"; then
+if printf '%s\n' "$after_reload" | grep "surviving-target lambda build=A" >/dev/null; then
   smoke_fail "the build-A lambda ran after the reload" "surviving-target lambda build=A"
 fi
 check "hot-reload: dropped 1 lambda connection\\(s\\) of build 1 whose script objects are gone \\(KanamaSmokeAutoload\\.probe x1\\)"

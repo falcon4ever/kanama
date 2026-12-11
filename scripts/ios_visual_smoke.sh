@@ -2971,7 +2971,7 @@ fi
 if grep -Eh 'SCRIPT ERROR|Parse Error|Failed to load script' "$stderr_log" "$stdout_log" \
   | grep -Ev "SCRIPT ERROR: .*Expected Quaternion for property 'probe_rot' but the Variant holds (Vector2|int)$" \
   | grep -Ev "SCRIPT ERROR: .*Expected Vector3 for property 'probe_vec3' but the Variant holds (Vector2|null \(Nil\))$" \
-  | grep -Eq .; then
+  | grep -E . >/dev/null; then
   echo "[ios_visual_smoke] script error detected in launch logs" >&2
   exit 1
 fi

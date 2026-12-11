@@ -1355,6 +1355,7 @@ portability_case("rg probe", "if command -v rg >/dev/null; then :; fi\n", "[bann
 portability_case("gsed", "gsed -n 1p file\n", "[banned-tool] `gsed`", "a script calls the Homebrew GNU tool name")
 portability_case("unlisted command", "sha256sum file\n", "[unlisted-command] `sha256sum`", "a script calls a command outside the portable list (not on a stock macOS)")
 portability_case("grep -P", "grep -oP 'a\\K.*' file\n", "[grep-P]", "a script uses PCRE grep, which BSD grep lacks")
+portability_case("piped grep -q", "set -o pipefail\nif printf '%s\\n' \"$1\" | grep -q x; then :; fi\n", "[grep-q-pipe]", "a script pipes into `grep -q` under pipefail: on output larger than the pipe buffer the writer is SIGPIPEd and the pipeline fails (kanama#218)")
 portability_case("mktemp suffix", 'f="$(mktemp /tmp/kanama_x.XXXXXX.kt)"\n', "[mktemp-suffix]", "a mktemp template has a suffix after its X's: BSD/macOS mktemp then creates one fixed path that concurrent runs share")
 portability_case("fixed /tmp default", 'LOG="${KANAMA_X_LOG:-/tmp/kanama_x.log}"\n', "[fixed-tmp]", "a script defaults a log to a fixed /tmp path: two concurrent runs interleave one file (two runtime smokes did)")
 portability_case("sed -i", "sed -i 's/a/b/' file\n", "[sed-i] `sed -i` differs", "a script edits in place with GNU-only sed -i (outside scripts/portable.sh)")
@@ -2116,6 +2117,17 @@ case("gate_red_runs_selftest.py (signal while starting)", STOP_SELFTEST,
 case("gate_red_runs.py --check-mutations", ["python3", "scripts/gate_red_runs.py", "--check-mutations"],
      [Edit("templates/starter/addons/kanama_tools/plugin.gd", '(dir_name == "build" or dir_name == "android")', '(folder == "build" or folder == "android")')],
      "is not in templates/starter/addons/kanama_tools/plugin.gd", "a variable a slow case edits is renamed (#414 renamed `name` to `dir_name`): the stale mutation must fail local_ci, not the next nightly")
+
+NIGHTLY_FETCH_SELFTEST = script("nightly_fetch_dependencies_selftest.py")
+case("nightly_fetch_dependencies_selftest.py (429 cooldown)", NIGHTLY_FETCH_SELFTEST,
+     [Edit("scripts/nightly_fetch_dependencies.py", 'refresh = kind == "missing" and not repaired', 'refresh = True')],
+     "FAIL: test_throttled_cached_build_does_not_refresh", "a throttled dependency fetch refreshes every cached artifact again instead of cooling down")
+case("nightly_fetch_dependencies_selftest.py (incomplete NDK)", NIGHTLY_FETCH_SELFTEST,
+     [Edit("scripts/nightly_fetch_dependencies.py", "    shutil.rmtree(ndk)\n", "    return False\n")],
+     "FAIL: test_truncated_ndk_is_repaired_before_retry", "a truncated NDK download leaves its incomplete installation in place, so AGP cannot retry installation")
+case("nightly_fetch_dependencies_selftest.py (failure preserved)", NIGHTLY_FETCH_SELFTEST,
+     [Edit("scripts/nightly_fetch_dependencies.py", "        if attempt == ATTEMPTS - 1:\n            return result.returncode", "        if attempt == ATTEMPTS - 1:\n            return 0")],
+     "FAIL: test_persistent_download_failure_stays_red", "dependency fetch exhaustion reports success and starts the gates without their prerequisites")
 
 #CASES-END
 

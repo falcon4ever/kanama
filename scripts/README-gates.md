@@ -38,6 +38,8 @@ Contents: [rules](#rules) · [skips](#skips-print-skip-and-fail-in-ci) · [audit
    is not on both machines (`cygpath`, `cmake`, `shellcheck`, `mkdocs`, `ktfmt`). Command wrappers (`timeout`, `stdbuf`,
    `nohup`, `nice`, `sudo`, `env`, `xargs`) are judged like any command, and the string a shell is handed (`bash -c '...'`,
    `eval "..."`, Python `shell=True` or `["bash", "-c", ...]`) is scanned as a script.
+   A pipe never ends in `grep -q`: under `set -o pipefail` grep exits at the first match and the writer's SIGPIPE fails
+   the pipeline (kanama#218); write `grep ... >/dev/null`, which reads to the end.
    `scripts/check_script_portability.py` enforces it in `local_ci.sh`.
 
 
@@ -135,11 +137,20 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/check_actual_public_surface.py:479` | `except ParseError as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/check_bootstrap_jdk_resolution.sh:23` | `if ! command -v cmake >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
 | `scripts/check_bootstrap_jdk_resolution.sh:31` | `REAL_JDK="$(/usr/libexec/java_home -v 25 2>/dev/null \|\| true)"` | justified: no JDK 25 leaves REAL_JDK empty, which the "need a real JDK 25+" check just below turns into exit 2. |
+| `scripts/check_bootstrap_jdk_resolution.sh:90` | `elif ! tr -s ' \n' ' ' <"$log" \| grep -E -- "$pattern" >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/check_expect_no_defaults.py:155` | `except (Unparsed, ValueError):` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
+| `scripts/check_exported_scene_properties_selftest.sh:35` | `if [[ "$none_rc" -eq 0 ]] \|\| ! printf '%s\n' "$none" \| grep 'FAIL: no res://.godot/exported directory' >/dev/n` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/check_exported_scene_properties_selftest.sh:57` | `printf '%s\n' "$green" \| grep -E '^\[check_exported_scenes\]' \| sed 's/^/ /' \|\| true` | justified: echoing the evidence lines; the assertions on "$green" follow. |
+| `scripts/check_exported_scene_properties_selftest.sh:63` | `if ! printf '%s\n' "$green" \| grep 'PASS: 2 converted scene(s)' >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/check_exported_scene_properties_selftest.sh:72` | `if ! printf '%s\n' "$green" \| grep -E 'ok res://main.tscn \([0-9]+ nodes, 1 script properties checked\)' >/dev` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/check_exported_scene_properties_selftest.sh:79` | `if printf '%s\n' "$green" \| grep -E 'leaked at exit\|still in use at exit' >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/check_exported_scene_properties_selftest.sh:92` | `printf '%s\n' "$red" \| grep -E '^\[check_exported_scenes\] FAIL' \| sed 's/^/ /' \|\| true` | justified: echoing the evidence lines; the assertion on "$red" follows. |
-| `scripts/check_gate_evidence.py:63` | `except ValueError:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
-| `scripts/check_gate_evidence.py:76` | `except json.JSONDecodeError as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
+| `scripts/check_exported_scene_properties_selftest.sh:97` | `if ! printf '%s\n' "$red" \| grep -E "FAIL res://main.tscn: node '[^']*inner' \(Node\) lost script property 'ex` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/check_exported_scene_properties_selftest.sh:109` | `if [[ "$off_rc" -ne 0 ]] \|\| ! printf '%s\n' "$off" \| grep 'PASS: conversion disabled by the project' >/dev/nul` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/check_exported_scene_properties_selftest.sh:122` | `if [[ "$ovr_rc" -eq 0 ]] \|\| printf '%s\n' "$ovr" \| grep 'PASS: conversion disabled by the project' >/dev/null;` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/check_gate_evidence.py:67` | `except ValueError:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
+| `scripts/check_gate_evidence.py:80` | `except json.JSONDecodeError as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
+| `scripts/check_gradle_templates_configure.sh:212` | `tail -n 1 "$store_merge/settings.gradle.kts" \| grep -Fx 'rootProject.name = "existing".lowercase(Locale.ROOT)'` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
 | `scripts/check_ios_selftest_phases.py:149` | `text = path.read_text(errors="ignore")` | justified: a non-UTF-8 byte sits in a comment or string literal of the Godot source; constructor names and singleton calls are ASCII |
 | `scripts/check_ios_shim_faults.py:276` | `except Exception as exc:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/check_ios_single_call_returns.py:351` | `except ValueError:` | justified: only the path printed in a finding; no verdict reads it |
@@ -161,8 +172,8 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/check_public_signature_changes.py:1061` | `except ParseError as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/check_public_signature_changes.py:1070` | `except ParseError as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/check_public_signature_changes.py:1578` | `except ParseError as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
-| `scripts/check_script_portability.py:1158` | `except SyntaxError as error:` | justified: reported as a `parse` finding (the return value), the gate stays red |
-| `scripts/check_script_portability.py:1481` | `except UnicodeDecodeError:` | justified: a binary file is not a script; only text files are scanned |
+| `scripts/check_script_portability.py:1166` | `except SyntaxError as error:` | justified: reported as a `parse` finding (the return value), the gate stays red |
+| `scripts/check_script_portability.py:1495` | `except UnicodeDecodeError:` | justified: a binary file is not a script; only text files are scanned |
 | `scripts/check_shell_lint.sh:27` | `if ! command -v shellcheck >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
 | `scripts/check_wrapper_generator.py:564` | `except ValueError:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/editor_check_lib.sh:78` | `queue="$queue $(pgrep -P "$pid" 2>/dev/null \| tr '\n' ' ' \|\| true)"` | justified: a process with no children (or no pgrep, on Git Bash) adds nothing; the processes listed so far are still stopped. |
@@ -188,6 +199,9 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/export_game_smoke.sh:153` | `buildNativeBootstrap syncExampleAddonJar jlinkGameRuntime >/dev/null` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
 | `scripts/export_game_smoke.sh:298` | `system_root="$(cygpath -u "${SYSTEMROOT:-C:\\Windows}" 2>/dev/null \|\| printf '/c/Windows')"` | justified: the fallback is the standard Windows root; a wrong PATH makes the game fail to launch, which is the verdict. |
 | `scripts/export_game_smoke.sh:350` | `export_dir_native="$(cygpath -m "$export_dir" 2>/dev/null \|\| printf '%s' "$export_dir")"` | justified: without cygpath the path is already native; a wrong one fails the launch below. |
+| `scripts/export_guard_selftest.sh:97` | `if find "$dir/build" -mindepth 1 \| grep . >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/export_guard_selftest.sh:100` | `if [[ -d "$dir/.godot/exported" ]] && find "$dir/.godot/exported" -name '*.scn' \| grep . >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/export_guard_selftest.sh:168` | `if find "$work/min_sdk/build" -mindepth 1 \| grep . >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/gate_red_runs.py:203` | `except BaseException:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/gate_red_runs.py:223` | `except OSError:` | justified: a directory a gate filled meanwhile is the gate's own output; it is not ours to delete |
 | `scripts/gate_red_runs.py:232` | `except (ProcessLookupError, PermissionError):` | justified: the group is gone (macOS answers EPERM for a group of zombies); nothing is left to signal |
@@ -197,9 +211,9 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/gate_red_runs.py:369` | `except BaseException:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/gate_red_runs.py:376` | `subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=SRC, capture_output=True, check=False)` | justified: best effort; the rmtree and prune below finish the job |
 | `scripts/gate_red_runs.py:378` | `subprocess.run(["git", "worktree", "prune"], cwd=SRC, capture_output=True, check=False)` | justified: housekeeping of a registration that is already gone |
-| `scripts/gate_red_runs.py:2173` | `except ValueError:` | justified: a malformed --shard falls through to the range check below, which exits 2 |
-| `scripts/gate_red_runs.py:2238` | `except DeadlineCut as cut:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
-| `scripts/gate_red_runs.py:2289` | `except UnappliableMutation as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
+| `scripts/gate_red_runs.py:2188` | `except ValueError:` | justified: a malformed --shard falls through to the range check below, which exits 2 |
+| `scripts/gate_red_runs.py:2253` | `except DeadlineCut as cut:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
+| `scripts/gate_red_runs.py:2304` | `except UnappliableMutation as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/gate_red_runs_selftest.py:126` | `except ProcessLookupError:` | justified: gone is the answer; the callers report what is still alive |
 | `scripts/gate_red_runs_selftest.py:150` | `except subprocess.TimeoutExpired:` | justified: the None status is the failure, the callers report it |
 | `scripts/generate_api_exercise.py:605` | `except LiteralError as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
@@ -236,14 +250,18 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/hot_reload_in_process_smoke.sh:186` | `autoload_rows="$(grep -c "autoload kotlin=autoload:1 gd=KanamaSmokeAutoload:5 missing=true wrong_class=true wr` | justified: grep -c exits 1 when it counts 0 rows; the count below is the verdict. |
 | `scripts/hot_reload_in_process_smoke.sh:198` | `handler_rows="$(grep -c "scene autoload handler build=$build" "$LOG_FILE" \|\| true)"` | justified: grep -c exits 1 when it counts 0 rows; the count below is the verdict. |
 | `scripts/hot_reload_in_process_smoke.sh:208` | `lambda_rows="$(grep -c "surviving-target lambda build=$build" "$LOG_FILE" \|\| true)"` | justified: grep -c exits 1 when it counts 0 rows; the count below is the verdict. |
+| `scripts/hot_reload_in_process_smoke.sh:217` | `if printf '%s\n' "$after_reload" \| grep "surviving-target lambda build=A" >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/hot_reload_smoke.sh:30` | `if command -v cygpath >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
 | `scripts/hot_reload_smoke.sh:50` | `if ! "$ROOT_DIR/gradlew" -p "$ROOT_DIR" syncExampleAddonJar >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/hot_reload_smoke.sh:123` | `"$ROOT_DIR/gradlew" -p "$ROOT_DIR" syncExampleAddonJar >/dev/null` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
 | `scripts/hot_reload_smoke.sh:129` | `"$ROOT_DIR/gradlew" -p "$ROOT_DIR" syncExampleAddonJar >/dev/null` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
 | `scripts/ios_device_gate.sh:372` | `[[ "$keep_installed" -eq 1 ]] \|\| return 0` | justified: removing nothing never costs the trust; the step's own row is the verdict |
 | `scripts/ios_device_gate.sh:393` | `continue` | justified: an app with no bundle id, or one no developer installed, takes no slot of the free account |
+| `scripts/ios_device_gate.sh:427` | `if [[ "$outcome" == "installed" ]] && ! printf '%s\n' ${phone[@]+"${phone[@]}"} \| grep -xF "$keep@ours" >/dev/` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/ios_device_gate.sh:429` | `ours="$(printf '%s\n' ${phone[@]+"${phone[@]}"} \| grep -c '@ours$' \|\| true)"` | justified: grep -c prints 0 and exits 1 when no line matches |
+| `scripts/ios_device_gate.sh:444` | `if ! printf '%s\n' ${phone[@]+"${phone[@]}"} \| grep -xF "$keep@ours" >/dev/null &&` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
 | `scripts/ios_device_gate.sh:445` | `[[ "$(printf '%s\n' ${phone[@]+"${phone[@]}"} \| grep -c '@ours$' \|\| true)" -ge "$IOS_FREE_APP_LIMIT" ]] &&` | justified: grep -c prints 0 and exits 1 when no line matches |
+| `scripts/ios_device_gate.sh:452` | `printf '%s\n' "$removals" \| grep -xF "${app%@*}" >/dev/null \|\| next+=("$app")` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
 | `scripts/ios_device_gate.sh:643` | `"$bundle_id" >/dev/null 2>&1 \|\| true` | justified: best-effort tidying; the next install and launch are the checks |
 | `scripts/ios_device_gate.sh:652` | `--json-output "$listing" >/dev/null 2>&1; then` | justified: the status is the answer; the caller warns and skips the cleanup |
 | `scripts/ios_device_gate.sh:666` | `[[ "$CLEAN_INSTALLED" -eq 1 ]] \|\| return 0` | justified: --keep-installed asks for no cleanup; the steps' rows are the verdict |
@@ -269,20 +287,24 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/ios_visual_smoke.sh:232` | `wait "$replay_pid" >/dev/null 2>&1 \|\| true` | justified: reaping the replay stream; its status is not the verdict. |
 | `scripts/ios_visual_smoke.sh:506` | `DEVELOPER_DIR="$xcode_developer_dir" xcrun devicectl list devices >&2 \|\| true` | justified: diagnostics before the exit 2 on the next line. |
 | `scripts/ios_visual_smoke.sh:559` | `if grep -Eq "$pattern" "$stderr_log" "$stdout_log" 2>/dev/null; then` | justified: a poll loop; the logs may not exist yet. A timeout returns 1 below. |
-| `scripts/ios_visual_smoke.sh:2858` | `kill "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream; devicectl has usually exited already after a refusal. |
-| `scripts/ios_visual_smoke.sh:2860` | `wait "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: reaping our own console stream; the refusal printed above is the verdict. |
-| `scripts/ios_visual_smoke.sh:2875` | `kill "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream after the capture window; it may already have exited. |
-| `scripts/ios_visual_smoke.sh:2877` | `wait "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream after the capture window; it may already have exited. |
-| `scripts/ios_visual_smoke.sh:2942` | `kill "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream after the capture window; it may already have exited. |
-| `scripts/ios_visual_smoke.sh:2944` | `wait "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream after the capture window; it may already have exited. |
-| `scripts/ios_visual_smoke.sh:3111` | `grep -ahE 'project script method call.*method=add_bunny' "$stderr_log" "$stdout_log" \|\| true` | justified: no match exits 1 and the count is 0; the `-lt 25` check right after is the verdict. |
-| `scripts/ios_visual_smoke.sh:3249` | `DEVELOPER_DIR="$xcode_developer_dir" xcrun simctl terminate "$device_udid" "$bundle_id" >/dev/null 2>&1 \|\| tru` | justified: closing the app after the verdict; it may already have exited. |
-| `scripts/ios_visual_smoke.sh:3251` | `DEVELOPER_DIR="$xcode_developer_dir" xcrun simctl launch "$device_udid" "$bundle_id" >/dev/null` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
+| `scripts/ios_visual_smoke.sh:2860` | `kill "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream; devicectl has usually exited already after a refusal. |
+| `scripts/ios_visual_smoke.sh:2862` | `wait "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: reaping our own console stream; the refusal printed above is the verdict. |
+| `scripts/ios_visual_smoke.sh:2877` | `kill "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream after the capture window; it may already have exited. |
+| `scripts/ios_visual_smoke.sh:2879` | `wait "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream after the capture window; it may already have exited. |
+| `scripts/ios_visual_smoke.sh:2944` | `kill "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream after the capture window; it may already have exited. |
+| `scripts/ios_visual_smoke.sh:2946` | `wait "$launch_pid" >/dev/null 2>&1 \|\| true` | justified: stopping our own console stream after the capture window; it may already have exited. |
+| `scripts/ios_visual_smoke.sh:2974` | `\| grep -E . >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/ios_visual_smoke.sh:3113` | `grep -ahE 'project script method call.*method=add_bunny' "$stderr_log" "$stdout_log" \|\| true` | justified: no match exits 1 and the count is 0; the `-lt 25` check right after is the verdict. |
+| `scripts/ios_visual_smoke.sh:3251` | `DEVELOPER_DIR="$xcode_developer_dir" xcrun simctl terminate "$device_udid" "$bundle_id" >/dev/null 2>&1 \|\| tru` | justified: closing the app after the verdict; it may already have exited. |
+| `scripts/ios_visual_smoke.sh:3253` | `DEVELOPER_DIR="$xcode_developer_dir" xcrun simctl launch "$device_udid" "$bundle_id" >/dev/null` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
 | `scripts/local_ci.sh:57` | `write_timings_json FAIL \|\| true` | justified: this runs inside the failure banner; the run is already red and the exit code is the original one. |
 | `scripts/local_ci.sh:216` | `if command -v cygpath >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
+| `scripts/local_ci.sh:752` | `if ! file "$linux_native" \| grep -E 'ELF .*shared object' >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
+| `scripts/local_ci.sh:757` | `if ldd "$linux_native" \| grep -E 'not found' >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/local_ci.sh:759` | `ldd "$linux_native" >&2 \|\| true` | justified: diagnostics on a path that already exits 1 just below |
 | `scripts/local_ci.sh:762` | `if command -v readelf >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
 | `scripts/local_ci.sh:764` | `readelf -d "$linux_native" >/dev/null` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
+| `scripts/local_ci.sh:765` | `if readelf -d "$linux_native" \| grep -E '/Users/\|/home/' >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/local_ci.sh:805` | `if command -v cmake >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
 | `scripts/local_ci.sh:821` | `if command -v mkdocs >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
 | `scripts/local_ci.sh:834` | `if command -v node >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
@@ -295,6 +317,8 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/package_install_smoke.sh:215` | `rm -rf "$work_dir" 2>/dev/null \|\| true` | justified: scratch-dir cleanup after the verdict |
 | `scripts/package_install_smoke.sh:236` | `if command -v xattr >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
 | `scripts/package_install_smoke.sh:238` | `xattr -dr com.apple.quarantine "$project_dir" 2>/dev/null \|\| true` | justified: clearing quarantine is best effort; a quarantined binary that cannot load fails the Godot launch below. |
+| `scripts/package_install_smoke.sh:391` | `! tail -n 1 "$project_dir/settings.gradle.kts" \| grep -E '^rootProject.name = "existing".lowercase\(Locale.ROO` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
+| `scripts/package_install_smoke.sh:461` | `jar tf "$project_dir/addons/kanama/kanama-scripts.jar" \| grep -F "net/multigesture/kanama/generated/KanamaScri` | justified: stdout only; stderr and the exit status are kept, so errexit still fails the script |
 | `scripts/package_install_smoke.sh:480` | `if command -v cygpath >/dev/null 2>&1; then` | justified: probe; the exit status is the test, only its output is dropped |
 | `scripts/package_install_smoke.sh:496` | `sleep "$limit" \|\| exit 0` | justified: a sleep stopped because the command finished is no timeout. |
 | `scripts/package_install_smoke.sh:499` | `pkill -TERM -P "$pid" 2>/dev/null \|\| true` | justified: the command may have exited between the sleep and the kill. |
@@ -338,6 +362,7 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/upgrade_godot.sh:321` | `tpz_version="$(unzip -p "$TEMPLATES" templates/version.txt 2>/dev/null \| tr -d '[:space:]' \|\| true)"` | justified: an archive without templates/version.txt leaves the version empty, which the comparison below rejects. |
 | `scripts/upgrade_godot.sh:454` | `set +e` | justified: the exit status is already decided ($rc); a failing restore step is reported below, not fatal. |
 | `scripts/upgrade_godot.sh:484` | `git -C "$ROOT_DIR" show "$BASELINE_REF:extension_api.json" >"$BASELINE_API" 2>/dev/null \|\| [[ "$MODE" == plan ` | justified: only --plan gets here with a bad --baseline-ref (the preflight listed it); a bump or dry run exited above. |
+| `scripts/upgrade_godot.sh:567` | `if [[ "$MODE" == dry-run ]] && ! printf '%s' "$CLASSIFICATION" \| grep '^classification=none' >/dev/null; then` | justified: output dropped, the command's exit status is the condition of the `if` |
 | `scripts/upgrade_godot_rerun_selftest.sh:49` | `git -C "$ROOT_DIR" worktree remove --force "$TREE" >/dev/null 2>&1 \|\| true` | justified: best effort; the rm and the prune below finish the job when the worktree is half-gone. |
 | `scripts/upgrade_godot_rerun_selftest.sh:52` | `git -C "$ROOT_DIR" worktree prune >/dev/null 2>&1 \|\| true` | justified: housekeeping of a worktree registration that is already gone. |
 | `scripts/upgrade_godot_rerun_selftest.sh:120` | `unexpected="$(git -C "$TREE" status --porcelain \| grep -v '^??' \| grep -vF "$(python3 "$ROOT_DIR/scripts/check` | justified: grep -v exits 1 when only the pin files are left, which is what --reset must leave. |
@@ -493,23 +518,29 @@ every pull request that touches `scripts/` or `.github/workflows/` (gated by the
 parallel shards (`--shard 1/4` … `4/4`, every fourth case; about 15 to 20 minutes each).
 `gate-red-runs-nightly.yml` runs `--slow` nightly; it installs the Android export template and Godot's Android settings
 (the runner's SDK, a debug keystore) so the export guard's real Android exports run there too. It is not part of `local_ci.sh` (it takes minutes).
-Its twelve shards are sized for the slowest runner: hosted runners differ by a factor of 1.9, and the whole `--slow` set
+Its twelve shards run at most three at a time, to reduce simultaneous repository downloads and HTTP 429s. They are
+sized for the slowest runner: hosted runners differ by a factor of 1.9, and the whole `--slow` set
 takes about 7.5 hours of a slow one. Each case prints its time (`took 123.4s`), so `gh run view <id> --log` is the
 measurement when a shard grows; add shards to the matrix then, the job count is the N of `--shard K/N`. With
 `--deadline-minutes` a shard that runs out of time ends itself before the job's limit: its failures so far are in the log,
 and the case it stopped on (`<gate>: cut by the deadline at the red run`), the cases it never ran and how many failed are
 in the log and in an annotation, where a cancelled job would show none of them. The run exits 1, and a case the deadline
 cut says nothing about its gate. The job works the deadline out from its own start, so a slow setup costs test time, not the limit.
-Before the first case the job fetches what the repo's builds resolve (`resolve_build_dependencies.init.gradle.kts`), with
-retries, because Gradle remembers a 404 for a day and one bad minute of Maven Central would fail the rest of the shard. That
-covers the configurations of the root build and of `android/godot-plugin`, so what `packageDesktopKit`, `stageWebProject` and
-the kit's Android package resolve. What a task fetches for itself when it runs is not among them: KSP's own classpath (the
-step's `syncExampleAddonJar` build fetches that one, and the Web build uses the same) and Kotlin's Node and Binaryen. The
-consumer projects of `package_install_smoke.sh` need no cover: each resolves in a Gradle home of its own, so a 404 fails that
-one case and goes with it. The init script had only run on a Mac when it landed, and a failure of that step fails all twelve
-shards. If it fails on Linux for a reason of its own (not a 404), drop the two `resolveBuildDependencies` lines of the step's
-`fetch()`: `syncExampleAddonJar` alone is the build every smoke starts with, and it then fetches only KSP's classpath and what
-that build itself resolves; the rest goes back to being fetched by the cases, without a retry.
+Before the first case, `nightly_fetch_dependencies.py` fetches what the repo's builds resolve using
+`resolve_build_dependencies.init.gradle.kts`, then builds `syncExampleAddonJar`. The Gradle cache key includes the nightly
+workflow and prefetch scripts as well as the build inputs, so ordinary CI cannot fill its immutable key with a cache that
+has never prefetched the Android build. It retries only the failing stage, up to
+three attempts, with 60/120-second waits plus up to 30 seconds of jitter. A missing-artifact response triggers
+`--refresh-dependencies` on the next attempt to clear Gradle's negative cache. HTTP 429 and other download failures retry
+without that flag: globally refreshing cached artifacts while throttled amplified the nightly failures. An incomplete NDK
+directory reported by AGP is removed only when it is a numeric version directly under `ANDROID_HOME/ndk`, is not a symlink,
+and lacks `source.properties`, so the next attempt can install it again after a truncated download. Ordinary build failures
+stop immediately, and exhausting download retries fails setup; no gate is skipped. The step has a 25-minute limit within
+the existing job deadline. `nightly_fetch_dependencies_selftest.py` replays these failures without external repositories.
+The prefetch covers the configurations of the root build and `android/godot-plugin`, including what `packageDesktopKit`,
+`stageWebProject` and the kit's Android package resolve. What a task fetches for itself is not among them: KSP's own classpath
+(the `syncExampleAddonJar` build fetches that one, and the Web build uses the same) and Kotlin's Node and Binaryen. The
+consumer projects of `package_install_smoke.sh` use Gradle homes of their own, so their downloads still happen in each case.
 
 ### 2a. `scripts/gate_red_runs.py` (exercised on this branch)
 
@@ -712,6 +743,7 @@ that build itself resolves; the rest goes back to being fetched by the cases, wi
 | `check_script_portability.py (gsed)` | a script calls the Homebrew GNU tool name | `scripts/zz_redrun_portability.sh:2: [banned-tool] `gsed`: GNU sed under a Homebrew name; use sed (and sed_inplace from scripts/portable.sh) / [script-portability] rule: scripts use tools both macOS an` | green |
 | `check_script_portability.py (unlisted command)` | a script calls a command outside the portable list (not on a stock macOS) | `scripts/zz_redrun_portability.sh:2: [unlisted-command] `sha256sum` is not in the portable command list (ALLOWED_COMMANDS in check_script_portability.py); use a tool both macOS and the ubuntu runner ha` | green |
 | `check_script_portability.py (grep -P)` | a script uses PCRE grep, which BSD grep lacks | `scripts/zz_redrun_portability.sh:2: [grep-P] `grep -P` is not available in BSD grep; use `grep -E` (or python3 for lookaround) / [script-portability] rule: scripts use tools both macOS and the ubuntu ` | green |
+| `check_script_portability.py (piped grep -q)` | a script pipes into `grep -q` under pipefail: on output larger than the pipe buffer the writer is SIGPIPEd and the pipeline fails (kanama#218) | `scripts/zz_redrun_portability.sh:3: [grep-q-pipe] `... \| grep -q`: under `set -o pipefail` grep exits at the first match and the writer's SIGPIPE (141) fails the pipeline; use `grep ... >/dev/null` (o` | green |
 | `check_script_portability.py (mktemp suffix)` | a mktemp template has a suffix after its X's: BSD/macOS mktemp then creates one fixed path that concurrent runs share | `scripts/zz_redrun_portability.sh:2: [mktemp-suffix] `mktemp /tmp/kanama_x.XXXXXX.kt`: BSD/macOS mktemp only randomizes trailing X's, so this creates one fixed path; end the template with the X's / [sc` | green |
 | `check_script_portability.py (fixed /tmp default)` | a script defaults a log to a fixed /tmp path: two concurrent runs interleave one file (two runtime smokes did) | `scripts/zz_redrun_portability.sh:2: [fixed-tmp] a fixed default path under /tmp is shared by concurrent runs; default to a `mktemp` file or directory under ${TMPDIR:-/tmp} instead / [script-portabilit` | green |
 | `check_script_portability.py (sed -i)` | a script edits in place with GNU-only sed -i (outside scripts/portable.sh) | `scripts/zz_redrun_portability.sh:2: [sed-i] `sed -i` differs between BSD and GNU sed; use `sed_inplace` from scripts/portable.sh / [script-portability] rule: scripts use tools both macOS and the ubunt` | green |
@@ -797,6 +829,9 @@ that build itself resolves; the rest goes back to being fetched by the cases, wi
 | `gate_red_runs_selftest.py (cleanup waited for)` | the harness KILLs the group as soon as the output closes again: a member still cleaning up with its output elsewhere (an editor smoke's leader stopping what it started) is cut short | `- slow cleanup: the member's cleanup was cut short: KILL came before the group was empty` | green |
 | `gate_red_runs_selftest.py (signal while starting)` | a Ctrl-C that lands inside Popen() is dropped again: the case it was starting runs on, and the harness with it | `- signal at start: the gate's TERM cleanup did not run / - signal at start: left running: driver, stubborn, leader` | green |
 | `gate_red_runs.py --check-mutations` | a variable a slow case edits is renamed (#414 renamed `name` to `dir_name`): the stale mutation must fail local_ci, not the next nightly | `- tool_smoke.sh (build on save builds once): ... is not in templates/starter/addons/kanama_tools/plugin.gd (the file changed; update the case)` | green |
+| `nightly_fetch_dependencies_selftest.py (429 cooldown)` | a throttled dependency fetch refreshes every cached artifact again instead of cooling down | `FAIL: test_throttled_cached_build_does_not_refresh (__main__.NightlyFetchTest.test_throttled_cached_build_does_not_refresh) / ----------------------------------------------------------------------` | green |
+| `nightly_fetch_dependencies_selftest.py (incomplete NDK)` | a truncated NDK download leaves its incomplete installation in place, so AGP cannot retry installation | `FAIL: test_truncated_ndk_is_repaired_before_retry (__main__.NightlyFetchTest.test_truncated_ndk_is_repaired_before_retry) / ----------------------------------------------------------------------` | green |
+| `nightly_fetch_dependencies_selftest.py (failure preserved)` | dependency fetch exhaustion reports success and starts the gates without their prerequisites | `FAIL: test_persistent_download_failure_stays_red (__main__.NightlyFetchTest.test_persistent_download_failure_stays_red) / ----------------------------------------------------------------------` | green |
 
 ### 2b. Self-tests, browser/device gates, and gates exercised another way
 

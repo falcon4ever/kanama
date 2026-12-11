@@ -32,6 +32,9 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
+      # Twelve simultaneous dependency prefetches repeatedly triggered Maven Central 429s.
+      # Keep every shard, but stagger their setup and repository load in smaller waves.
+      max-parallel: 3
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
@@ -51,6 +54,19 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: gradle
+          # Ordinary CI can populate the default immutable key without the Android prefetch.
+          # Keep the default dependency inputs and give the warmed nightly cache its own key.
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle-wrapper.properties
+            buildSrc/**/Versions.kt
+            buildSrc/**/Dependencies.kt
+            gradle/*.versions.toml
+            **/versions.properties
+            **/gradle.properties
+            .github/workflows/gate-red-runs-nightly.yml
+            scripts/nightly_fetch_dependencies.py
+            scripts/resolve_build_dependencies.init.gradle.kts
 
       - name: Cache Godot binary and the Web and Android export templates
         id: godot-cache
@@ -106,35 +122,14 @@ jobs:
           } >"$settings"
           cat "$settings"
 
-      # Maven Central has answered 404 for files it holds (2026-11-04), and Gradle then remembers that jar as missing
-      # for a day without asking again, so one bad minute failed every later Gradle case of the shard. What the root
-      # build and the Android plugin's build resolve is fetched here, where a retry can ask again, and the build the
-      # smokes start with is built: Gradle's build cache hands the cases its output. The resolving took about 70 s from
-      # an empty cache (a Mac, 590 MB, 2026-11-07) and seconds from a full one, the whole step 215 s from an empty Gradle
-      # home (690 MB); README-gates.md has what it does not cover.
-      # The init script was only ever run on a Mac before it landed here, and a failure of this step fails all twelve
-      # shards. If it fails on Linux for a reason of its own (not a 404), drop the two `resolveBuildDependencies` lines
-      # of fetch(). `syncExampleAddonJar` alone is the build every smoke starts with, which Linux runners have built for
-      # months: it then fetches less here (README-gates.md says what), and the rest is fetched by the cases, unretried.
+      # Retry the failed stage only. Missing-artifact caches need a refresh, whereas HTTP 429s need a cooldown
+      # without revalidating every cached artifact. The helper also repairs an NDK directory left incomplete by
+      # AGP's interrupted download; --refresh-dependencies cannot repair an SDK installation.
       - name: Fetch the build's dependencies
-        # Three cold attempts on a slow runner (about 400 s each) and two 60 s waits.
-        timeout-minutes: 18
+        # Three attempts per stage, with 60/120 s cooldowns plus jitter. Setup still consumes the job's budget.
+        timeout-minutes: 25
         shell: bash
-        run: |
-          fetch() {
-            # Absolute: with -p, Gradle looks for a relative init script under the project directory.
-            local init="$PWD/scripts/resolve_build_dependencies.init.gradle.kts"
-            ./gradlew -q --init-script "$init" -p android/godot-plugin resolveBuildDependencies "$@" &&
-              ./gradlew -q --init-script "$init" resolveBuildDependencies "$@" &&
-              ./gradlew -q syncExampleAddonJar "$@"
-          }
-          fetch && exit 0
-          for attempt in 1 2; do
-            echo "::warning::the build failed (attempt $attempt of 3); asking the repositories again in a minute"
-            sleep 60
-            fetch --refresh-dependencies && exit 0
-          done
-          exit 1
+        run: python3 scripts/nightly_fetch_dependencies.py
 
       - name: Run every gate red run, slow ones included
         shell: bash

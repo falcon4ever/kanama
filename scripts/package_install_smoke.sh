@@ -388,7 +388,7 @@ if [[ "$detected_kind" == "store-addon" ]]; then
   block_line="$(grep -n '^pluginManagement {' "$project_dir/settings.gradle.kts" | cut -d: -f1)"
   if ! grep -Fq "[kanama] merged settings.gradle.kts" "$setup_log" || [[ -z "$import_line" || -z "$block_line" ]] ||
     [[ "$import_line" -ge "$block_line" ]] ||
-    ! tail -n 1 "$project_dir/settings.gradle.kts" | grep -Eq '^rootProject.name = "existing".lowercase\(Locale.ROOT\)'; then
+    ! tail -n 1 "$project_dir/settings.gradle.kts" | grep -E '^rootProject.name = "existing".lowercase\(Locale.ROOT\)' >/dev/null; then
     echo "[package_install_smoke] the setup did not put the Kanama pluginManagement block after the import of the project's settings.gradle.kts" >&2
     exit 1
   fi
@@ -458,7 +458,7 @@ else
 fi
 
 check_file "addons/kanama/kanama-scripts.jar"
-jar tf "$project_dir/addons/kanama/kanama-scripts.jar" | grep -Fq "net/multigesture/kanama/generated/KanamaScriptRegistry"
+jar tf "$project_dir/addons/kanama/kanama-scripts.jar" | grep -F "net/multigesture/kanama/generated/KanamaScriptRegistry" >/dev/null
 # The version lock (task 143 item 1): buildScripts stamps the jar with the addon's version.
 check_file "addons/kanama/kanama-scripts.version"
 # Compared as the readers compare them (settings.gradle.kts and the editor plugin trim the line).
