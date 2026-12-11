@@ -2118,6 +2118,17 @@ case("gate_red_runs.py --check-mutations", ["python3", "scripts/gate_red_runs.py
      [Edit("templates/starter/addons/kanama_tools/plugin.gd", '(dir_name == "build" or dir_name == "android")', '(folder == "build" or folder == "android")')],
      "is not in templates/starter/addons/kanama_tools/plugin.gd", "a variable a slow case edits is renamed (#414 renamed `name` to `dir_name`): the stale mutation must fail local_ci, not the next nightly")
 
+NIGHTLY_FETCH_SELFTEST = script("nightly_fetch_dependencies_selftest.py")
+case("nightly_fetch_dependencies_selftest.py (429 cooldown)", NIGHTLY_FETCH_SELFTEST,
+     [Edit("scripts/nightly_fetch_dependencies.py", 'refresh = kind == "missing" and not repaired', 'refresh = True')],
+     "FAIL: test_throttled_cached_build_does_not_refresh", "a throttled dependency fetch refreshes every cached artifact again instead of cooling down")
+case("nightly_fetch_dependencies_selftest.py (incomplete NDK)", NIGHTLY_FETCH_SELFTEST,
+     [Edit("scripts/nightly_fetch_dependencies.py", "    shutil.rmtree(ndk)\n", "    return False\n")],
+     "FAIL: test_truncated_ndk_is_repaired_before_retry", "a truncated NDK download leaves its incomplete installation in place, so AGP cannot retry installation")
+case("nightly_fetch_dependencies_selftest.py (failure preserved)", NIGHTLY_FETCH_SELFTEST,
+     [Edit("scripts/nightly_fetch_dependencies.py", "        if attempt == ATTEMPTS - 1:\n            return result.returncode", "        if attempt == ATTEMPTS - 1:\n            return 0")],
+     "FAIL: test_persistent_download_failure_stays_red", "dependency fetch exhaustion reports success and starts the gates without their prerequisites")
+
 #CASES-END
 
 def check_mutations(cases: list[Case]) -> int:

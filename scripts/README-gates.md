@@ -211,9 +211,9 @@ regenerate it with `python3 scripts/audit_swallowed_failures.py --write`.
 | `scripts/gate_red_runs.py:369` | `except BaseException:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/gate_red_runs.py:376` | `subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=SRC, capture_output=True, check=False)` | justified: best effort; the rmtree and prune below finish the job |
 | `scripts/gate_red_runs.py:378` | `subprocess.run(["git", "worktree", "prune"], cwd=SRC, capture_output=True, check=False)` | justified: housekeeping of a registration that is already gone |
-| `scripts/gate_red_runs.py:2177` | `except ValueError:` | justified: a malformed --shard falls through to the range check below, which exits 2 |
-| `scripts/gate_red_runs.py:2242` | `except DeadlineCut as cut:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
-| `scripts/gate_red_runs.py:2293` | `except UnappliableMutation as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
+| `scripts/gate_red_runs.py:2188` | `except ValueError:` | justified: a malformed --shard falls through to the range check below, which exits 2 |
+| `scripts/gate_red_runs.py:2253` | `except DeadlineCut as cut:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
+| `scripts/gate_red_runs.py:2304` | `except UnappliableMutation as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
 | `scripts/gate_red_runs_selftest.py:126` | `except ProcessLookupError:` | justified: gone is the answer; the callers report what is still alive |
 | `scripts/gate_red_runs_selftest.py:150` | `except subprocess.TimeoutExpired:` | justified: the None status is the failure, the callers report it |
 | `scripts/generate_api_exercise.py:605` | `except LiteralError as error:` | justified: the handler reports (raises, records an error or prints a FAIL), so the failure reaches the verdict |
@@ -518,23 +518,29 @@ every pull request that touches `scripts/` or `.github/workflows/` (gated by the
 parallel shards (`--shard 1/4` … `4/4`, every fourth case; about 15 to 20 minutes each).
 `gate-red-runs-nightly.yml` runs `--slow` nightly; it installs the Android export template and Godot's Android settings
 (the runner's SDK, a debug keystore) so the export guard's real Android exports run there too. It is not part of `local_ci.sh` (it takes minutes).
-Its twelve shards are sized for the slowest runner: hosted runners differ by a factor of 1.9, and the whole `--slow` set
+Its twelve shards run at most three at a time, to reduce simultaneous repository downloads and HTTP 429s. They are
+sized for the slowest runner: hosted runners differ by a factor of 1.9, and the whole `--slow` set
 takes about 7.5 hours of a slow one. Each case prints its time (`took 123.4s`), so `gh run view <id> --log` is the
 measurement when a shard grows; add shards to the matrix then, the job count is the N of `--shard K/N`. With
 `--deadline-minutes` a shard that runs out of time ends itself before the job's limit: its failures so far are in the log,
 and the case it stopped on (`<gate>: cut by the deadline at the red run`), the cases it never ran and how many failed are
 in the log and in an annotation, where a cancelled job would show none of them. The run exits 1, and a case the deadline
 cut says nothing about its gate. The job works the deadline out from its own start, so a slow setup costs test time, not the limit.
-Before the first case the job fetches what the repo's builds resolve (`resolve_build_dependencies.init.gradle.kts`), with
-retries, because Gradle remembers a 404 for a day and one bad minute of Maven Central would fail the rest of the shard. That
-covers the configurations of the root build and of `android/godot-plugin`, so what `packageDesktopKit`, `stageWebProject` and
-the kit's Android package resolve. What a task fetches for itself when it runs is not among them: KSP's own classpath (the
-step's `syncExampleAddonJar` build fetches that one, and the Web build uses the same) and Kotlin's Node and Binaryen. The
-consumer projects of `package_install_smoke.sh` need no cover: each resolves in a Gradle home of its own, so a 404 fails that
-one case and goes with it. The init script had only run on a Mac when it landed, and a failure of that step fails all twelve
-shards. If it fails on Linux for a reason of its own (not a 404), drop the two `resolveBuildDependencies` lines of the step's
-`fetch()`: `syncExampleAddonJar` alone is the build every smoke starts with, and it then fetches only KSP's classpath and what
-that build itself resolves; the rest goes back to being fetched by the cases, without a retry.
+Before the first case, `nightly_fetch_dependencies.py` fetches what the repo's builds resolve using
+`resolve_build_dependencies.init.gradle.kts`, then builds `syncExampleAddonJar`. The Gradle cache key includes the nightly
+workflow and prefetch scripts as well as the build inputs, so ordinary CI cannot fill its immutable key with a cache that
+has never prefetched the Android build. It retries only the failing stage, up to
+three attempts, with 60/120-second waits plus up to 30 seconds of jitter. A missing-artifact response triggers
+`--refresh-dependencies` on the next attempt to clear Gradle's negative cache. HTTP 429 and other download failures retry
+without that flag: globally refreshing cached artifacts while throttled amplified the nightly failures. An incomplete NDK
+directory reported by AGP is removed only when it is a numeric version directly under `ANDROID_HOME/ndk`, is not a symlink,
+and lacks `source.properties`, so the next attempt can install it again after a truncated download. Ordinary build failures
+stop immediately, and exhausting download retries fails setup; no gate is skipped. The step has a 25-minute limit within
+the existing job deadline. `nightly_fetch_dependencies_selftest.py` replays these failures without external repositories.
+The prefetch covers the configurations of the root build and `android/godot-plugin`, including what `packageDesktopKit`,
+`stageWebProject` and the kit's Android package resolve. What a task fetches for itself is not among them: KSP's own classpath
+(the `syncExampleAddonJar` build fetches that one, and the Web build uses the same) and Kotlin's Node and Binaryen. The
+consumer projects of `package_install_smoke.sh` use Gradle homes of their own, so their downloads still happen in each case.
 
 ### 2a. `scripts/gate_red_runs.py` (exercised on this branch)
 
@@ -823,6 +829,9 @@ that build itself resolves; the rest goes back to being fetched by the cases, wi
 | `gate_red_runs_selftest.py (cleanup waited for)` | the harness KILLs the group as soon as the output closes again: a member still cleaning up with its output elsewhere (an editor smoke's leader stopping what it started) is cut short | `- slow cleanup: the member's cleanup was cut short: KILL came before the group was empty` | green |
 | `gate_red_runs_selftest.py (signal while starting)` | a Ctrl-C that lands inside Popen() is dropped again: the case it was starting runs on, and the harness with it | `- signal at start: the gate's TERM cleanup did not run / - signal at start: left running: driver, stubborn, leader` | green |
 | `gate_red_runs.py --check-mutations` | a variable a slow case edits is renamed (#414 renamed `name` to `dir_name`): the stale mutation must fail local_ci, not the next nightly | `- tool_smoke.sh (build on save builds once): ... is not in templates/starter/addons/kanama_tools/plugin.gd (the file changed; update the case)` | green |
+| `nightly_fetch_dependencies_selftest.py (429 cooldown)` | a throttled dependency fetch refreshes every cached artifact again instead of cooling down | `FAIL: test_throttled_cached_build_does_not_refresh (__main__.NightlyFetchTest.test_throttled_cached_build_does_not_refresh) / ----------------------------------------------------------------------` | green |
+| `nightly_fetch_dependencies_selftest.py (incomplete NDK)` | a truncated NDK download leaves its incomplete installation in place, so AGP cannot retry installation | `FAIL: test_truncated_ndk_is_repaired_before_retry (__main__.NightlyFetchTest.test_truncated_ndk_is_repaired_before_retry) / ----------------------------------------------------------------------` | green |
+| `nightly_fetch_dependencies_selftest.py (failure preserved)` | dependency fetch exhaustion reports success and starts the gates without their prerequisites | `FAIL: test_persistent_download_failure_stays_red (__main__.NightlyFetchTest.test_persistent_download_failure_stays_red) / ----------------------------------------------------------------------` | green |
 
 ### 2b. Self-tests, browser/device gates, and gates exercised another way
 
