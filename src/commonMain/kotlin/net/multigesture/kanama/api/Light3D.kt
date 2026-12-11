@@ -726,11 +726,13 @@ open class Light3D(handle: GodotHandle) : VisualInstance3D(handle) {
              * (`Environment.sdfgi_enabled`)). The light can be moved around or modified, but its global
              * illumination will not update in real-time. Note: The light is not baked in `LightmapGI` if
              * `editor_only` is `true`. Note: When using `LightmapGI`, both the direct and indirect light are
-             * baked. Since direct light is baked, the light doesn't display a specular lobe on static
-             * lightmapped meshes. Shadows on static lightmapped meshes will also look less detailed, but the
-             * light still casts shadows that can be displayed on dynamic objects. Since real-time light
-             * computations are skipped on static lightmapped meshes, this bake mode improves runtime
-             * performance compared to `BakeMode.DYNAMIC` and `BakeMode.DISABLED`.
+             * baked. Since direct light is baked, the light doesn't display a specular lobe by default on
+             * static lightmapped meshes (`LightmapGI.specular_intensity` can be enabled to get an
+             * approximation). The light will also not be able to cast shadows for dynamic objects onto static
+             * objects, although dynamic objects can still receive real-time shadows from other static or
+             * dynamic objects. Since real-time light computations are skipped on static lightmapped meshes,
+             * this bake mode improves runtime performance compared to `BakeMode.DYNAMIC` and
+             * `BakeMode.DISABLED`.
              *
              * Generated from Godot docs: Light3D.BAKE_STATIC
              */
