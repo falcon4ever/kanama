@@ -13,6 +13,24 @@ runs pass there ([Godot Upgrade Runbook](godot-upgrade.md)).
 
 ## Godot Baseline Changes
 
+`main` moved from 4.8 beta 4 to **4.8 stable on 2026-12-11**
+(`4.8.stable.official.6b1d9928d`), the Godot 0.5.0 ships on. Beta 4 had been the
+pin since 2026-11-22. `scripts/upgrade_godot.sh` classified the bump as
+**metadata-only**: the `extension_api.json` body and `gdextension_interface.h`
+match beta 4, and the only wrapper changes are KDoc from the stable
+`doc/classes`. Run on macOS arm64 the same day: `scripts/local_ci.sh` (96
+stages, runtime, `@Tool`, editor-probe and hot-reload smokes included), every
+fast red run (`gate_red_runs.py --strict`, 303 cases), the slow shards 3/12 and
+8/12 that the 2026-12-10 nightly could not run, the demos `desktop_smoke_all.sh`
+nine-demo matrix, and `check_godot_version_pin.py --release`. The Android
+template's Kotlin libraries are unchanged (kotlin-stdlib 2.1.21,
+kotlinx.coroutines 1.6.4), and the Kanama Tools scripts report no GDScript
+warnings with addon warnings on. **Not run on 4.8 stable yet:** every Android
+and iOS device gate, the Web corpus in Chrome, Firefox and Safari, and Windows
+and Linux; the release gates re-run
+them before 0.5.0, and the ledger entries for them carry a dated waiver to
+2026-12-31.
+
 `main` moved from 4.7.2 to **4.8 beta 2 on 2026-11-07**
 (`4.8.beta2.official.cafc17a19`). It is a prerelease pin: no release is cut on it,
 and the statuses on Requirements and Platform Status stay those of release 0.4.0
