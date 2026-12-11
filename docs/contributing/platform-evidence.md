@@ -87,8 +87,10 @@ TPS, package, and native-artifact gates against Godot 4.7 stable (x86_64 on
 
 - **macOS arm64** is the primary runtime and package target. API and header
   inputs, generated wrappers, KDoc, local CI and the desktop demo smokes target
-  this baseline; `runtime_smoke.sh` passed against the 4.7 stable binary on
-  2026-06-21. The exported-game run is under [Exported Games](#exported-games).
+  this baseline. On Godot 4.8 stable (2026-12-11, `main` at a2dce3b2, macOS
+  26.6.2, Temurin 25.0.5.1+2): `scripts/local_ci.sh` end to end, the demos'
+  nine-demo desktop smoke matrix, and the desktop-kit and store-addon install
+  smokes passed. The exported-game run is under [Exported Games](#exported-games).
 - **Linux arm64**: full local CI, native bootstrap preflight, strict docs, all
   11 demo builds, the nine-demo desktop smoke matrix, the TPS checked smoke,
   distribution packaging, and the desktop-kit and store-addon install smokes
@@ -128,7 +130,10 @@ Evidence, so you can judge how far it has been taken:
   StringNames released, script language unregistered with `Error=0`).
 - **Linux** — the same cross-built-on-macOS proof runs on the CI runner with
   `JAVA_HOME` unset. No dedicated real-hardware pass yet.
-- **macOS** — validated on macOS arm64 (2026-09-10, Godot `4.7.2.stable`,
+- **macOS** — re-validated on Godot `4.8.stable` (2026-12-11, macOS 26.6.2,
+  Temurin 25.0.5.1+2): `export_game_smoke.sh` passed against a host-jlinked
+  image and a `jlinkGameRuntimeCross` `macos-arm64` image (32 MB), booting from
+  the bundled `libjvm.dylib`. First validated on macOS arm64 (2026-09-10, Godot `4.7.2.stable`,
   Temurin 25.0.4.1+1): the exported `.app` boots headless with `JAVA_HOME` unset
   and `PATH` stripped, from
   `<app>/Contents/Resources/runtime/lib/server/libjvm.dylib`. Proven twice —
