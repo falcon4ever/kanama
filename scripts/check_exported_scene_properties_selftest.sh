@@ -32,7 +32,7 @@ mkdir -p "$work/build"
 echo "[scene_check_selftest] red run: --require-converted before any export (nothing converted) must fail"
 none_rc=0
 none="$("$GODOT_BIN" --headless --path "$work" --script "$CHECK" -- --require-converted 2>&1)" || none_rc=$?
-if [[ "$none_rc" -eq 0 ]] || ! printf '%s\n' "$none" | grep -q 'FAIL: no res://.godot/exported directory'; then
+if [[ "$none_rc" -eq 0 ]] || ! printf '%s\n' "$none" | grep 'FAIL: no res://.godot/exported directory' >/dev/null; then
   echo "[scene_check_selftest] FAIL: --require-converted passed (exit $none_rc) on a project with no converted scene" >&2
   printf '%s\n' "$none" | tail -5 >&2
   exit 1
@@ -60,7 +60,7 @@ if [[ "$green_rc" -ne 0 ]]; then
   echo "[scene_check_selftest] FAIL: the green run exited $green_rc, expected 0" >&2
   exit 1
 fi
-if ! printf '%s\n' "$green" | grep -q 'PASS: 2 converted scene(s)'; then
+if ! printf '%s\n' "$green" | grep 'PASS: 2 converted scene(s)' >/dev/null; then
   echo "[scene_check_selftest] FAIL: expected PASS over 2 converted scenes" >&2
   exit 1
 fi
@@ -69,14 +69,14 @@ if ! "$GODOT_BIN" --headless --path "$work" --script "$CHECK" -- --require-conve
   tail -5 "$work/require.log" >&2
   exit 1
 fi
-if ! printf '%s\n' "$green" | grep -qE 'ok res://main.tscn \([0-9]+ nodes, 1 script properties checked\)'; then
+if ! printf '%s\n' "$green" | grep -E 'ok res://main.tscn \([0-9]+ nodes, 1 script properties checked\)' >/dev/null; then
   echo "[scene_check_selftest] FAIL: the override node's property was not checked (expected 1 on main.tscn)" >&2
   exit 1
 fi
 # The fixture's Music autoload autoplays, as Squash the Creeps' MusicPlayer does. A check that lets it
 # start leaks the playing stream at exit (Godot never drains its playback list), and every caller's
 # scene-check step (android_smoke.sh, ios_visual_smoke.sh, ...) fails on that leak.
-if printf '%s\n' "$green" | grep -qE 'leaked at exit|still in use at exit'; then
+if printf '%s\n' "$green" | grep -E 'leaked at exit|still in use at exit' >/dev/null; then
   printf '%s\n' "$green" | grep -E 'leaked at exit|still in use at exit' | sed 's/^/    /' >&2
   echo "[scene_check_selftest] FAIL: the scene check leaked at exit (the Music autoload's stream?)" >&2
   exit 1
@@ -94,7 +94,7 @@ if [[ "$red_rc" -eq 0 ]]; then
   echo "[scene_check_selftest] FAIL: the red run exited 0, expected non-zero" >&2
   exit 1
 fi
-if ! printf '%s\n' "$red" | grep -qE "FAIL res://main.tscn: node '[^']*inner' \(Node\) lost script property 'extra'"; then
+if ! printf '%s\n' "$red" | grep -E "FAIL res://main.tscn: node '[^']*inner' \(Node\) lost script property 'extra'" >/dev/null; then
   echo "[scene_check_selftest] FAIL: the missing override property was not reported" >&2
   exit 1
 fi
@@ -106,7 +106,7 @@ grep -q '^export/convert_text_resources_to_binary=false$' "$work/project.godot" 
   { echo "[scene_check_selftest] FAIL: could not turn conversion off in the fixture" >&2; exit 1; }
 off_rc=0
 off="$("$GODOT_BIN" --headless --path "$work" --script "$CHECK" -- --require-converted 2>&1)" || off_rc=$?
-if [[ "$off_rc" -ne 0 ]] || ! printf '%s\n' "$off" | grep -q 'PASS: conversion disabled by the project'; then
+if [[ "$off_rc" -ne 0 ]] || ! printf '%s\n' "$off" | grep 'PASS: conversion disabled by the project' >/dev/null; then
   echo "[scene_check_selftest] FAIL: --require-converted did not pass (exit $off_rc) on a project that turns conversion off" >&2
   printf '%s\n' "$off" | tail -5 >&2
   exit 1
@@ -119,7 +119,7 @@ grep -q '^export/convert_text_resources_to_binary.web=true$' "$work/project.godo
   { echo "[scene_check_selftest] FAIL: could not add the feature override in the fixture" >&2; exit 1; }
 ovr_rc=0
 ovr="$("$GODOT_BIN" --headless --path "$work" --script "$CHECK" -- --require-converted 2>&1)" || ovr_rc=$?
-if [[ "$ovr_rc" -eq 0 ]] || printf '%s\n' "$ovr" | grep -q 'PASS: conversion disabled by the project'; then
+if [[ "$ovr_rc" -eq 0 ]] || printf '%s\n' "$ovr" | grep 'PASS: conversion disabled by the project' >/dev/null; then
   echo "[scene_check_selftest] FAIL: a feature override that converts again was ignored (exit $ovr_rc)" >&2
   printf '%s\n' "$ovr" | tail -5 >&2
   exit 1

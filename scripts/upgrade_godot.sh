@@ -564,7 +564,7 @@ if [[ "$MODE" == plan ]]; then
 else
   CLASSIFICATION="$(classify)"
   printf '%s\n' "$CLASSIFICATION"
-  if [[ "$MODE" == dry-run ]] && ! printf '%s' "$CLASSIFICATION" | grep -q '^classification=none'; then
+  if [[ "$MODE" == dry-run ]] && ! printf '%s' "$CLASSIFICATION" | grep '^classification=none' >/dev/null; then
     echo "[upgrade_godot] FAIL: --dry-run expects a no-op API diff on the current pin" >&2
     exit 1
   fi

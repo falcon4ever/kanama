@@ -87,7 +87,7 @@ run_case() {
     verdict="expected configure to succeed, exit $rc"
   elif [[ "$expect" == "fail" && $rc -eq 0 ]]; then
     verdict="expected configure to fail, it succeeded"
-  elif ! tr -s ' \n' '  ' <"$log" | grep -Eq -- "$pattern"; then
+  elif ! tr -s ' \n' '  ' <"$log" | grep -E -- "$pattern" >/dev/null; then
     verdict="output does not match: $pattern"
   fi
   if [[ "$verdict" == "ok" ]]; then

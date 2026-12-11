@@ -32,6 +32,9 @@ here-document bodies are not commands; the string a shell is handed (`bash -c '.
   PLATFORM_ONLY_USES with its reason; each entry pins how many uses the guard covers, so one more use of the tool
   in a listed script fails (`platform-use-count`), and so does a pin above the real count;
 * `grep -P` / `--perl-regexp`;
+* `grep -q` (`--quiet`, `--silent`) reading a pipe: under `set -o pipefail` (every gate script, and GitHub's
+  default bash step) grep exits at the first match, the writer gets SIGPIPE and the pipeline fails with 141
+  (kanama#218); `grep ... >/dev/null` reads to the end;
 * `sed -i` (any form) outside `scripts/portable.sh`;
 * bash 4+: `declare -A`/`-n`/`-g`, `mapfile`/`readarray`, `coproc`, `${x,,}` / `${x^^}` / `${x@U}`,
   `|&`, `&>>`, `;&`, `;;&`, `[[ -v x ]]`, `wait -n`, `shopt -s globstar`, `$EPOCHSECONDS`, ...;
@@ -259,6 +262,7 @@ class Word:
 class Command:
     words: list[Word] = field(default_factory=list)
     line: int = 0
+    after_pipe: bool = False  # the command reads a pipe (`a | b`: b)
 
 
 OPERATORS = ("&>>", ";;&", "|&", "||", "&&", ";;", ";&", "<<-", "<<<", "<<", ">>", "&>", ">&", "<&", "<>", ">|", "|", "&", ";", "(", ")", "<", ">")
@@ -287,10 +291,12 @@ class ShellScanner:
     def peek(self, n: int = 1) -> str:
         return self.text[self.pos : self.pos + n]
 
-    def flush(self) -> None:
+    def flush(self, pipe: bool = False) -> None:
         if self.current.words:
             self.commands.append(self.current)
-        self.current = Command()
+        elif self.current.after_pipe:
+            pipe = True  # `a |` then a newline: the next line still reads the pipe
+        self.current = Command(after_pipe=pipe)
 
     def read_heredoc_bodies(self) -> None:
         """Called right after a newline: consume the bodies of the here-documents opened on that line."""
@@ -585,7 +591,7 @@ class ShellScanner:
                 if operator in (";;", ";&", ";;&") and self.case_stack and self.case_stack[-1] == "body":
                     self.expect_pattern = True
                 if operator in CONTROL_SPLIT:
-                    self.flush()
+                    self.flush(pipe=operator in ("|", "|&"))
                     if operator in ("|&", "&>>", ";&", ";;&"):
                         self.operator_hits.append((line, operator))
                 elif operator == "&>>":
@@ -782,12 +788,12 @@ class ShellCheck:
         scanner = ShellScanner(text, line0)
         scanner.scan()
         for command in scanner.commands:
-            self.judge(command.words, functions, depth)
+            self.judge(command.words, functions, depth, command.after_pipe)
         for line, operator in scanner.operator_hits:
             self.add(line, "bash4", f"`{operator}` needs bash 4+ (macOS ships bash 3.2)")
         self.check_bash4_text(scanner)
 
-    def judge(self, words: list[Word], functions: set[str], depth: int) -> None:
+    def judge(self, words: list[Word], functions: set[str], depth: int, after_pipe: bool = False) -> None:
         """Judge one simple command: its wrappers, the command, the script a shell is handed and the commands a `find` runs."""
         resolved = resolve_command(words, functions)
         if resolved is None:
@@ -796,7 +802,7 @@ class ShellCheck:
         self.check_wrapper_options(words, wrappers)
         for wrapper in wrappers:
             self.check_wrapper(wrapper)
-        self.check_command(name_word, args, functions, self.path == HELPER)
+        self.check_command(name_word, args, functions, self.path == HELPER, after_pipe)
         if depth < 4:
             for inner, inner_line in inner_scripts(name_word, args):
                 self.scan_text(inner, inner_line, functions, depth + 1)
@@ -849,7 +855,7 @@ class ShellCheck:
     def device_allowed(self, line: int) -> bool:
         return self.device_from_line is not None and line >= self.device_from_line
 
-    def check_command(self, name_word: Word, args: list[Word], functions: set[str], is_helper: bool) -> None:
+    def check_command(self, name_word: Word, args: list[Word], functions: set[str], is_helper: bool, after_pipe: bool = False) -> None:
         name = name_word.text
         line = name_word.line
         if name_word.expands or name in functions or name in SHELL_WORDS:
@@ -895,6 +901,8 @@ class ShellCheck:
             self.add(line, "unlisted-command", f"`{base}` is not in the portable command list (ALLOWED_COMMANDS in {Path(__file__).name}); use a tool both macOS and the ubuntu runner have, or add it with a reason")
             return
         self.check_options(base, args, line, is_helper)
+        if after_pipe and base in ("grep", "egrep", "fgrep") and ("q" in flag_chars(args) or long_flags(args) & {"--quiet", "--silent"}):
+            self.add(line, "grep-q-pipe", "`... | grep -q`: under `set -o pipefail` grep exits at the first match and the writer's SIGPIPE (141) fails the pipeline; use `grep ... >/dev/null` (or a here-string)")
 
     def check_builtin_options(self, name: str, args: list[Word], line: int) -> None:
         if name in ("declare", "typeset", "local", "readonly", "export"):
@@ -1209,6 +1217,12 @@ SELF_TESTS: list[tuple[str, str, str, list[str]]] = [
     ("grep -P", "scripts/x.sh", "grep -P 'a(?=b)' f\n", ["grep-P"]),
     ("grep -oP", "scripts/x.sh", "grep -oP 'a\\K.*' f\n", ["grep-P"]),
     ("grep --perl-regexp", "scripts/x.sh", "grep --perl-regexp x f\n", ["grep-P"]),
+    ("grep -q after a pipe", "scripts/x.sh", "if printf '%s\\n' \"$x\" | grep -Eq y; then :; fi\n", ["grep-q-pipe"]),
+    ("grep --quiet after a pipe, next line", "scripts/x.sh", "find . -name a |\n  grep --quiet .\n", ["grep-q-pipe"]),
+    ("grep -q in a workflow step", ".github/workflows/x.yml", "jobs:\n  a:\n    steps:\n      - run: |\n          git diff | grep -q x\n", ["grep-q-pipe"]),
+    ("grep -q on a file, or after ||", "scripts/x.sh", "grep -q x f || grep -Fq y f\n", []),
+    ("grep to /dev/null after a pipe", "scripts/x.sh", "printf x | grep -E x >/dev/null\n", []),
+    ("grep -q on a here-string", "scripts/x.sh", "grep -q x <<<\"$y\"\n", []),
     ("grep -E is fine", "scripts/x.sh", "grep -Eq 'a|b' f\n", []),
     ("sed -i", "scripts/x.sh", "sed -i 's/a/b/' f\n", ["sed-i"]),
     ("sed -i ''", "scripts/x.sh", "sed -i '' 's/a/b/' f\n", ["sed-i"]),
@@ -1595,7 +1609,7 @@ def main(argv: list[str]) -> int:
     pythons = sum(1 for f in files if f.endswith(".py"))
     print(
         f"{TAG} PASS {shell} shell script(s), {workflows} workflow file(s) and {pythons} Python file(s) scanned; "
-        f"no unlisted command, grep -P, stray sed -i, bash 4+ construct or macOS-only command outside "
+        f"no unlisted command, grep -P, piped grep -q, stray sed -i, bash 4+ construct or macOS-only command outside "
         f"{len(DEVICE_ONLY)} DEVICE_ONLY script(s) and {len(PLATFORM_ONLY_USES)} listed platform-guarded use(s) at their pinned counts"
     )
     return 0

@@ -424,7 +424,7 @@ cleanup_plan_verdict() {
       local phase
       for phase in before install after; do
         if [[ "$phase" == "install" ]]; then
-          if [[ "$outcome" == "installed" ]] && ! printf '%s\n' ${phone[@]+"${phone[@]}"} | grep -qxF "$keep@ours"; then
+          if [[ "$outcome" == "installed" ]] && ! printf '%s\n' ${phone[@]+"${phone[@]}"} | grep -xF "$keep@ours" >/dev/null; then
             local ours kanama_others
             ours="$(printf '%s\n' ${phone[@]+"${phone[@]}"} | grep -c '@ours$' || true)"  # justified: grep -c prints 0 and exits 1 when no line matches
             kanama_others="$(ours_kanama_count ${phone[@]+"${phone[@]}"})"
@@ -441,7 +441,7 @@ cleanup_plan_verdict() {
           removals="$(cleanup_plan "$phase" "$keep" ${phone[@]+"${phone[@]}"} 2>"$warnings")"
           if [[ "$phase" == "before" ]]; then
             local need_warning=0
-            if ! printf '%s\n' ${phone[@]+"${phone[@]}"} | grep -qxF "$keep@ours" &&
+            if ! printf '%s\n' ${phone[@]+"${phone[@]}"} | grep -xF "$keep@ours" >/dev/null &&
                [[ "$(printf '%s\n' ${phone[@]+"${phone[@]}"} | grep -c '@ours$' || true)" -ge "$IOS_FREE_APP_LIMIT" ]] &&  # justified: grep -c prints 0 and exits 1 when no line matches
                [[ "$(ours_kanama_count ${phone[@]+"${phone[@]}"})" -le 1 ]]; then
               need_warning=1
@@ -449,7 +449,7 @@ cleanup_plan_verdict() {
           fi
           next=()
           for app in ${phone[@]+"${phone[@]}"}; do
-            printf '%s\n' "$removals" | grep -qxF "${app%@*}" || next+=("$app")
+            printf '%s\n' "$removals" | grep -xF "${app%@*}" >/dev/null || next+=("$app")
           done
           phone=(${next[@]+"${next[@]}"})
         fi
