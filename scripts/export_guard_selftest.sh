@@ -94,10 +94,10 @@ expect_stopped() {
   grep -qF "$reason" "$log" || fail "the $name message does not name the script and the reason ($reason)" "$log"
   grep -q "installAddonJar" "$log" || fail "the $name message does not name the fix" "$log"
   grep -q "kanama/tools/export_guard_enabled" "$log" || fail "the $name message does not name the opt-out setting" "$log"
-  if find "$dir/build" -mindepth 1 | grep -q .; then
+  if find "$dir/build" -mindepth 1 | grep . >/dev/null; then
     fail "the $name export left files in its export folder: $(find "$dir/build" -mindepth 1 | head -3 | tr '\n' ' ')"
   fi
-  if [[ -d "$dir/.godot/exported" ]] && find "$dir/.godot/exported" -name '*.scn' | grep -q .; then
+  if [[ -d "$dir/.godot/exported" ]] && find "$dir/.godot/exported" -name '*.scn' | grep . >/dev/null; then
     fail "the $name export converted a scene although the guard stopped it (a stripped copy is now cached)"
   fi
   echo "[export_guard_selftest]   stopped: exit $rc, export folder empty, nothing converted"
@@ -165,7 +165,7 @@ else
     if grep -q "not in kanama-scripts.jar" "$work/min_sdk.log"; then
       fail "the min_sdk export reported a script problem; only the Min SDK may stop it" "$work/min_sdk.log"
     fi
-    if find "$work/min_sdk/build" -mindepth 1 | grep -q .; then
+    if find "$work/min_sdk/build" -mindepth 1 | grep . >/dev/null; then
       fail "the min_sdk export left files in its export folder"
     fi
     echo "[export_guard_selftest]   stopped: exit $rc, the Min SDK line, export folder empty"

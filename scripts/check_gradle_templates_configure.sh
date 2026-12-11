@@ -209,7 +209,7 @@ if ! (cd "$store_merge" && sh addons/kanama/setup-kanama-project.sh >"$setup_log
 fi
 grep -Fq "[kanama] merged settings.gradle.kts" "$setup_log" ||
   fail "setup-kanama-project.sh did not merge the Kanama pluginManagement block into the project's settings.gradle.kts:" "$setup_log"
-tail -n 1 "$store_merge/settings.gradle.kts" | grep -Fxq 'rootProject.name = "existing".lowercase(Locale.ROOT)' ||
+tail -n 1 "$store_merge/settings.gradle.kts" | grep -Fx 'rootProject.name = "existing".lowercase(Locale.ROOT)' >/dev/null ||
   fail "the merged settings.gradle.kts lost the project's own lines" "$store_merge/settings.gradle.kts"
 import_line="$(grep -n '^import java.util.Locale$' "$store_merge/settings.gradle.kts" | cut -d: -f1)"
 block_line="$(grep -n '^pluginManagement {$' "$store_merge/settings.gradle.kts" | cut -d: -f1)"

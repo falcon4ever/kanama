@@ -749,12 +749,12 @@ python3 "$ROOT_DIR/scripts/generate_api_exercise.py" --check-jar "$install_check
 if [[ "$HOST_UNAME" == "Linux" ]]; then
   linux_native="$install_check_dir/addons/kanama/$native_artifact"
   stage "Linux native bootstrap preflight: file"
-  if ! file "$linux_native" | grep -Eq 'ELF .*shared object'; then
+  if ! file "$linux_native" | grep -E 'ELF .*shared object' >/dev/null; then
     echo "[local_ci] Linux native bootstrap is not an ELF shared object: $linux_native" >&2
     exit 1
   fi
   stage "Linux native bootstrap preflight: ldd"
-  if ldd "$linux_native" | grep -Eq 'not found'; then
+  if ldd "$linux_native" | grep -E 'not found' >/dev/null; then
     echo "[local_ci] Linux native bootstrap has missing dynamic dependencies" >&2
     ldd "$linux_native" >&2 || true  # justified: diagnostics on a path that already exits 1 just below
     exit 1
@@ -762,7 +762,7 @@ if [[ "$HOST_UNAME" == "Linux" ]]; then
   if command -v readelf >/dev/null 2>&1; then
     stage "Linux native bootstrap preflight: readelf"
     readelf -d "$linux_native" >/dev/null
-    if readelf -d "$linux_native" | grep -Eq '/Users/|/home/'; then
+    if readelf -d "$linux_native" | grep -E '/Users/|/home/' >/dev/null; then
       echo "[local_ci] Linux native bootstrap contains local absolute paths" >&2
       readelf -d "$linux_native" >&2
       exit 1
